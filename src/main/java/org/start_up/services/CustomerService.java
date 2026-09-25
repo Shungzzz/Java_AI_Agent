@@ -1,0 +1,18 @@
+package org.start_up.services;
+
+import org.start_up.model.Customer;
+import org.start_up.repository.CustomerRepository;
+
+import java.util.Optional;
+public class CustomerService {
+
+    private final CustomerRepository repository;
+
+    public CustomerService(CustomerRepository repository) {
+        this.repository = repository;
+    }
+
+    public Optional<Customer> getCustomer(int customerId){
+        return repository.findById(customerId);
+    }
+}
