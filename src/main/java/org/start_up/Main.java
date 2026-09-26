@@ -27,6 +27,7 @@ public class Main {
         registry.register(new CurrentDateTool());
         registry.register(new CustomerLookupTool(customerService));
         registry.register(new CustomerAuditTool(auditService));
+        registry.register(new CustomerSearchTool(customerService));
 
         Agent agent= new Agent(client,registry);
 

@@ -3,6 +3,7 @@ package org.start_up.services;
 import org.start_up.model.Customer;
 import org.start_up.repository.CustomerRepository;
 
+import java.util.List;
 import java.util.Optional;
 public class CustomerService {
 
@@ -14,5 +15,9 @@ public class CustomerService {
 
     public Optional<Customer> getCustomer(int customerId){
         return repository.findById(customerId);
+    }
+
+    public List<Customer> searchCustomers(String status, String email){
+        return repository.search(status,email);
     }
 }
