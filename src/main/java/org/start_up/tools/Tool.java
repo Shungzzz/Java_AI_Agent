@@ -6,4 +6,8 @@ public interface Tool {
     String getName();
     Class<?> getArgumentsClass();
     Object execute(ResponseFunctionToolCall functionCall);
+
+    default boolean requiresApproval(){
+        return false;
+    }
 }

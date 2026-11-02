@@ -53,8 +53,39 @@ public class ToolRegistry {
         return tool.execute(functionCall);
     }
 
+    public Tool getTool(String toolName){
+        Tool tool= tools.get(toolName);
+
+        if (tool == null){
+            throw new IllegalArgumentException(
+                    "Unknown Tool: "
+                            + toolName
+                            + ". Available tool: "
+                            + tools.keySet()
+            );
+        }
+
+        return tool;
+    }
+
+    public boolean requiresApproval(String toolName){
+        Tool tool= tools.get(toolName);
+
+        if (tool == null){
+            throw new IllegalArgumentException(
+                    "Unknown Tool: "
+                        + toolName
+                        + ". Available tool: "
+                        + tools.keySet()
+            );
+        }
+
+        return tool.requiresApproval();
+    }
+
     public Collection<Tool> getTools(){
         return tools.values();
+
     }
 
 }

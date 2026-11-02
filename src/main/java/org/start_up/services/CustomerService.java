@@ -1,6 +1,7 @@
 package org.start_up.services;
 
 import org.start_up.model.Customer;
+import org.start_up.model.CustomerStatusSummary;
 import org.start_up.repository.CustomerRepository;
 
 import java.util.List;
@@ -20,4 +21,8 @@ public class CustomerService {
     public List<Customer> searchCustomers(String status, String email){
         return repository.search(status,email);
     }
+
+    public List<CustomerStatusSummary> getCustomerStatusSummary(){ return repository.getSummaryStatus();}
+
+    public List<Customer> getCustomersRequiringAttention(int staleAfterDays){ return repository.findRequiringAttention(staleAfterDays);}
 }
