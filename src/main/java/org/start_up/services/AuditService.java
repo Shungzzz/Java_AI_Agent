@@ -1,25 +1,23 @@
 package org.start_up.services;
 
+import org.start_up.client.CustomerApiClient;
 import org.start_up.model.*;
 
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Objects;
-import java.util.Optional;
+import java.util.*;
 
 public class AuditService {
 
-    private final CustomerService customerService;
+    private final CustomerApiClient customerApiClient;
 
-    public AuditService(CustomerService customerService) {
-        this.customerService = customerService;
+    public AuditService(CustomerApiClient customerApiClient) {
+        this.customerApiClient = customerApiClient;
     }
 
-    public AuditFinding auditCustomer(int customerId){
+    public AuditFinding auditCustomer(Long customerId){
 
-        Optional<Customer> customerOptional= customerService.getCustomer(customerId);
+        Optional<Customer> customerOptional= customerApiClient.findById(customerId);
 
         if (customerOptional.isEmpty()){
             return new AuditFinding(
@@ -86,7 +84,7 @@ public class AuditService {
         );
     }
 
-    public CustomerBatchAuditResult auditCustomers(List<Integer> customerIds){
+    public CustomerBatchAuditResult auditCustomers(List<Long> customerIds){
 
         if (customerIds == null || customerIds.isEmpty()){
             return new CustomerBatchAuditResult(
@@ -132,7 +130,7 @@ public class AuditService {
             throw new IllegalArgumentException("At least one customer search criterion is required.");
         }
 
-        List<Customer> customers= customerService.searchCustomers(status, email);
+        List<Customer> customers= customerApiClient.searchCustomers(status, email);
 
         if (customers.isEmpty()){
             CustomerBatchAuditResult emptyResult=
@@ -161,9 +159,9 @@ public class AuditService {
         );
     }
 
-    public CustomerAttentionItem getAttentionItem(int customerId){
+    public CustomerAttentionItem getAttentionItem(long customerId){
 
-        Customer customer= customerService.getCustomer(customerId)
+        Customer customer= customerApiClient.findById(customerId)
                                         .orElseThrow(()->
                                                 new IllegalArgumentException("Customer not found: " + customerId));
 
@@ -220,7 +218,7 @@ public class AuditService {
             throw new IllegalArgumentException("staleAfterDays must be greater than zero.");
         }
 
-        List<Customer> customers= customerService.getCustomersRequiringAttention(staleAfterDays);
+        List<Customer> customers= customerApiClient.getCustomersRequiringAttention(staleAfterDays);
         List<CustomerAttentionItem> attentionItems= customers.stream()
                                                             .map( customer -> evaluateAttention(customer,staleAfterDays))
                                                             .filter(item -> !item.reasons().isEmpty())
@@ -230,7 +228,7 @@ public class AuditService {
             AttentionSeverity requestedSeverity;
 
             try {
-                requestedSeverity= AttentionSeverity.valueOf(severityFilter.trim().toUpperCase());
+                requestedSeverity= AttentionSeverity.valueOf(severityFilter.trim().toUpperCase(Locale.ROOT));
             }catch (IllegalArgumentException e){
                 throw new IllegalArgumentException("Invalid severity: " + severityFilter +". Expected LOW, MEDIUM or HIGH");
             }

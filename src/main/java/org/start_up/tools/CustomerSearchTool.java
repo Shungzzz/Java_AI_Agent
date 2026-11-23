@@ -1,18 +1,18 @@
 package org.start_up.tools;
 
 import com.openai.models.responses.ResponseFunctionToolCall;
+import org.start_up.client.CustomerApiClient;
 import org.start_up.model.Customer;
 import org.start_up.model.CustomerSearchResult;
-import org.start_up.services.CustomerService;
 
 import java.util.List;
 
 public class CustomerSearchTool implements Tool{
 
-    private final CustomerService customerService;
+    private final CustomerApiClient customerApiClient;
 
-    public CustomerSearchTool(CustomerService customerService) {
-        this.customerService = customerService;
+    public CustomerSearchTool(CustomerApiClient customerApiClient) {
+        this.customerApiClient = customerApiClient;
     }
 
     @Override
@@ -38,7 +38,7 @@ public class CustomerSearchTool implements Tool{
                                 +"at least one search criterion.");
         }
 
-        List<Customer> customers= customerService.searchCustomers(args.status, args.email);
+        List<Customer> customers= customerApiClient.searchCustomers(args.status, args.email);
 
         return new CustomerSearchResult(
                 !customers.isEmpty(),

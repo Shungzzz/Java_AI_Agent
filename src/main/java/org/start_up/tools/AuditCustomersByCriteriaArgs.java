@@ -5,8 +5,18 @@ import com.fasterxml.jackson.annotation.JsonPropertyDescription;
 import com.fasterxml.jackson.annotation.JsonTypeName;
 
 @JsonTypeName("audit_customers_by_criteria")
-@JsonClassDescription(
-        "Finds customers using search criteria and audits all matching customers."
+@JsonClassDescription("""
+      Performs an audit of customers matching
+      the supplied search criteria.
+  
+      Identifies missing information, invalid records,
+      and other customer data quality issues.
+  
+      Only use when the user requests an audit,
+      validation, or data quality assessment.
+  
+      Do not use for ordinary customer searches.
+      """
 )
 public class AuditCustomersByCriteriaArgs {
 

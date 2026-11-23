@@ -10,5 +10,5 @@ import com.fasterxml.jackson.annotation.JsonTypeName;
 public class CustomerAuditArgs {
 
     @JsonPropertyDescription("Customer ID to audit.")
-    public int customerId;
+    public long customerId;
 }

@@ -24,7 +24,7 @@ public class CustomerRepository {
         this.databasePassword = databasePassword;
     }
 
-    public Optional<Customer> findById(int customerId){
+    public Optional<Customer> findById(long customerId){
 
         String sql= """
                 SELECT
@@ -46,7 +46,7 @@ public class CustomerRepository {
 
                 PreparedStatement statement= connect.prepareStatement(sql)
         ){
-            statement.setInt(1,customerId);
+            statement.setLong(1,customerId);
             try (
                     ResultSet results =
                             statement.executeQuery()
@@ -56,7 +56,7 @@ public class CustomerRepository {
                 }
 
                 Customer customer= new Customer(
-                        results.getInt("customer_id"),
+                        results.getLong("customer_id"),
                         results.getString("first_name"),
                         results.getString("last_name"),
                         results.getString("email"),
@@ -129,7 +129,7 @@ public class CustomerRepository {
                 while (resultSet.next()){
 
                     Customer customer= new Customer(
-                                                resultSet.getInt("customer_id"),
+                                                resultSet.getLong("customer_id"),
                                                 resultSet.getString("first_name"),
                                                 resultSet.getString("last_name"),
                                                 resultSet.getString("email"),
@@ -229,7 +229,7 @@ public class CustomerRepository {
                 while (resultSet.next()){
                     customers.add(
                             new Customer(
-                                    resultSet.getInt("customer_id"),
+                                    resultSet.getLong("customer_id"),
                                     resultSet.getString("first_name"),
                                     resultSet.getString("last_name"),
                                     resultSet.getString("email"),

@@ -38,7 +38,20 @@ public class Agent {
         );
 
         ResponseCreateParams.Builder builder= ResponseCreateParams.builder()
-                .model(ChatModel.GPT_5_2);
+                .model(ChatModel.GPT_5_2)
+                .instructions("""
+                    You are a business operations AI agent.
+                
+                    TOOL SELECTION RULES:
+                
+                    - Use customer_lookup to retrieve a customer by ID.
+                    - Use customer_search to find, filter, or list customers.
+                    - Use audit_customers_by_criteria only when
+                      the user requests an audit or data validation.
+                    - Do not perform an audit when the user only
+                      requests customer information.
+                    - Never interpret a service failure as an empty result.
+                """);
 
         toolRegistry.addToolsTo(builder);
         builder.input(ResponseCreateParams.Input.ofResponse(inputs));
@@ -63,7 +76,7 @@ public class Agent {
                     /*
                     * Execute the tool requested by the model
                     */
-                    Object result; //= toolRegistry.execute(functionCall);
+                    Object result;
 
                     if (toolRegistry.requiresApproval(functionCall.name())){
 
@@ -118,7 +131,20 @@ public class Agent {
             */
             ResponseCreateParams.Builder nextRequest= ResponseCreateParams.builder()
                     .model(ChatModel.GPT_5_2)
-                    .previousResponseId(response.id());
+                    .previousResponseId(response.id())
+                    .instructions("""
+                        You are a business operations AI agent.
+                    
+                        TOOL SELECTION RULES:
+                    
+                        - Use customer_lookup to retrieve a customer by ID.
+                        - Use customer_search to find, filter, or list customers.
+                        - Use audit_customers_by_criteria only when
+                          the user requests an audit or data validation.
+                        - Do not perform an audit when the user only
+                          requests customer information.
+                        - Never interpret a service failure as an empty result.
+                    """);
 
             toolRegistry.addToolsTo(nextRequest);
 

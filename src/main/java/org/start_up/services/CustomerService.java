@@ -14,7 +14,7 @@ public class CustomerService {
         this.repository = repository;
     }
 
-    public Optional<Customer> getCustomer(int customerId){
+    public Optional<Customer> getCustomer(long customerId){
         return repository.findById(customerId);
     }
 

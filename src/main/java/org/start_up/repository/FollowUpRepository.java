@@ -6,8 +6,8 @@ import org.start_up.model.FollowUpTask;
 import org.start_up.model.RecommenedAction;
 
 import java.sql.*;
+import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
 
 public class FollowUpRepository {
 
@@ -21,7 +21,7 @@ public class FollowUpRepository {
         this.databasePassword = databasePassword;
     }
 
-    public FollowUpTask create(int customerId, String reason, AttentionSeverity serverity, RecommenedAction action){
+    public FollowUpTask create(long customerId, String reason, AttentionSeverity serverity, RecommenedAction action){
 
         String sql= """
                 INSERT into follow_up_tasks
@@ -47,7 +47,7 @@ public class FollowUpRepository {
                         Statement.RETURN_GENERATED_KEYS
                     )
         ) {
-            statement.setInt(1, customerId);
+            statement.setLong(1, customerId);
             statement.setString(2, reason);
             statement.setString(3, serverity.name());
             statement.setString(4, action.name());
@@ -80,11 +80,98 @@ public class FollowUpRepository {
         }
     }
 
-    public List<FollowUpTask> findOpenTasks(){
-        return null;
+    public List<FollowUpTask> findByStatus(FollowUpStatus status){
+
+        String sql= """
+                    SELECT
+                        task_id,
+                        customer_id,
+                        reason,
+                        severity,
+                        recommended_action,
+                        stats
+                    FROM follow_up_tasks
+                    WHERE stats = ?
+                    ORDER BY task_id DESC
+                """;
+
+        List<FollowUpTask> tasks= new ArrayList<>();
+
+        try(
+                Connection connection= DriverManager.getConnection(
+                        databaseUrl,
+                        databaseUser,
+                        databasePassword
+                );
+
+                PreparedStatement statement= connection.prepareStatement(sql)
+        ){
+
+            statement.setString(1, status.name());
+
+            try (ResultSet resultSet= statement.executeQuery()){
+                while (resultSet.next()){
+                    tasks.add(mapFollowUpTask(resultSet));
+                }
+            }
+        }catch (SQLException e){
+            throw new RuntimeException(
+                    "Failed to retrieve follow-up tasks "
+                    + "with status "
+                    + status,
+                    e
+            );
+        }
+
+        return tasks;
     }
 
-    public Optional<FollowUpTask> findById(int taskId){
-        return null;
+    public List<FollowUpTask> findAll(){
+
+        String sql= """
+                    SELECT
+                        task_id,
+                        customer_id,
+                        reason,
+                        severity,
+                        recommended_action,
+                        stats
+                    FROM follow_up_tasks
+                    ORDER BY task_id DESC
+                """;
+
+        List<FollowUpTask> tasks= new ArrayList<>();
+
+        try(
+                Connection connection= DriverManager.getConnection(
+                        databaseUrl,
+                        databaseUser,
+                        databasePassword
+                );
+
+                PreparedStatement statement= connection.prepareStatement(sql);
+                ResultSet resultSet= statement.executeQuery()
+                ){
+
+                while (resultSet.next()){
+                    tasks.add(mapFollowUpTask(resultSet));
+                }
+        }catch (SQLException e){
+            throw new RuntimeException("Failed to retrive follow-up tasks.", e);
+        }
+
+        return tasks;
+    }
+
+    private FollowUpTask mapFollowUpTask(ResultSet resultSet) throws SQLException {
+
+        return new FollowUpTask(
+                resultSet.getInt("task_id"),
+                resultSet.getLong("customer_id"),
+                resultSet.getString("reason"),
+                AttentionSeverity.valueOf(resultSet.getString("severity")),
+                RecommenedAction.valueOf(resultSet.getString("recommended_action")),
+                FollowUpStatus.valueOf(resultSet.getString("stats"))
+        );
     }
 }

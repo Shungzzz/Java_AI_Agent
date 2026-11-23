@@ -3,7 +3,7 @@ package org.start_up.model;
 import java.time.LocalDateTime;
 
 public record Customer (
-        Integer customerId,
+        Long customerId,
         String firstName,
         String lastName,
         String email,

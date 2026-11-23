@@ -2,7 +2,7 @@ package org.start_up.model;
 
 public record FollowUpTask(
         int taskId,
-        int customerId,
+        Long customerId,
         String reason,
         AttentionSeverity severity,
         RecommenedAction recommenedAction,

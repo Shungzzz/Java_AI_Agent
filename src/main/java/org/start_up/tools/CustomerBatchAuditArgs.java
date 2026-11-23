@@ -11,6 +11,6 @@ import java.util.List;
 public class CustomerBatchAuditArgs {
 
     @JsonPropertyDescription("Customer IDs that should be audited.")
-    public List<Integer> cusomterIds;
+    public List<Long> cusomterIds;
 
 }
