@@ -3,6 +3,8 @@ import com.openai.client.OpenAIClient;
 import com.openai.models.ChatModel;
 import com.openai.models.responses.*;
 
+import org.start_up.approval.ApprovalHandler;
+import org.start_up.model.ToolApprovalResult;
 import org.start_up.tools.ToolRegistry;
 
 import java.util.ArrayList;
@@ -12,13 +14,14 @@ import java.util.stream.Collectors;
 public class Agent {
 
     private final OpenAIClient client;
-
     private final ToolRegistry toolRegistry;
+    private final ApprovalHandler approvalHandler;
     private static final int MAX_AGENT_STEPS= 10;
 
-    public Agent(OpenAIClient client, ToolRegistry toolRegistry){
+    public Agent(OpenAIClient client, ToolRegistry toolRegistry, ApprovalHandler approvalHandler){
         this.client= client;
         this.toolRegistry = toolRegistry;
+        this.approvalHandler = approvalHandler;
     }
 
     public String ask(String prompt){
@@ -35,7 +38,20 @@ public class Agent {
         );
 
         ResponseCreateParams.Builder builder= ResponseCreateParams.builder()
-                .model(ChatModel.GPT_5_2);
+                .model(ChatModel.GPT_5_2)
+                .instructions("""
+                    You are a business operations AI agent.
+                
+                    TOOL SELECTION RULES:
+                
+                    - Use customer_lookup to retrieve a customer by ID.
+                    - Use customer_search to find, filter, or list customers.
+                    - Use audit_customers_by_criteria only when
+                      the user requests an audit or data validation.
+                    - Do not perform an audit when the user only
+                      requests customer information.
+                    - Never interpret a service failure as an empty result.
+                """);
 
         toolRegistry.addToolsTo(builder);
         builder.input(ResponseCreateParams.Input.ofResponse(inputs));
@@ -60,7 +76,29 @@ public class Agent {
                     /*
                     * Execute the tool requested by the model
                     */
-                    Object result = toolRegistry.execute(functionCall);
+                    Object result;
+
+                    if (toolRegistry.requiresApproval(functionCall.name())){
+
+                        boolean approved= approvalHandler.approve(functionCall);
+
+                        if (approved){
+                            System.out.println("[Agent] Action approved.");
+
+                            result= toolRegistry.execute(functionCall);
+                        }else{
+
+                            System.out.println("[Agent] Action rejected.");
+                            result= new ToolApprovalResult(
+                                    false,
+                                    functionCall.name(),
+                                    "User rejected the action."
+                            );
+                        }
+                    }else{
+
+                        result= toolRegistry.execute(functionCall);
+                    }
 
                     System.out.println("[Agent] Tool Results: " + result);
 
@@ -93,7 +131,20 @@ public class Agent {
             */
             ResponseCreateParams.Builder nextRequest= ResponseCreateParams.builder()
                     .model(ChatModel.GPT_5_2)
-                    .previousResponseId(response.id());
+                    .previousResponseId(response.id())
+                    .instructions("""
+                        You are a business operations AI agent.
+                    
+                        TOOL SELECTION RULES:
+                    
+                        - Use customer_lookup to retrieve a customer by ID.
+                        - Use customer_search to find, filter, or list customers.
+                        - Use audit_customers_by_criteria only when
+                          the user requests an audit or data validation.
+                        - Do not perform an audit when the user only
+                          requests customer information.
+                        - Never interpret a service failure as an empty result.
+                    """);
 
             toolRegistry.addToolsTo(nextRequest);
 

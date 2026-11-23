@@ -1,14 +1,15 @@
 package org.start_up.tools;
+
 import com.openai.models.responses.ResponseFunctionToolCall;
+import org.start_up.client.CustomerApiClient;
 import org.start_up.model.CustomerLookupResult;
-import org.start_up.services.CustomerService;
 
 public class CustomerLookupTool implements Tool{
 
-    private final CustomerService customerService;
+    private final CustomerApiClient customerApiClient;
 
-    public CustomerLookupTool(CustomerService customerService) {
-        this.customerService = customerService;
+    public CustomerLookupTool(CustomerApiClient customerApiClient) {
+        this.customerApiClient = customerApiClient;
     }
 
     @Override
@@ -26,7 +27,7 @@ public class CustomerLookupTool implements Tool{
 
         CustomerLookupArgs args= functionCall.arguments(CustomerLookupArgs.class);
 
-        return customerService.getCustomer(args.customerId)
+        return customerApiClient.findById(args.customerId)
                          .map(customer ->
                                  new CustomerLookupResult(
                                          true,
