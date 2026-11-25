@@ -1,24 +1,24 @@
 package org.start_up.services;
 
+import org.start_up.client.CustomerApiClient;
+import org.start_up.client.FollowUpApiClient;
 import org.start_up.model.*;
-import org.start_up.repository.FollowUpRepository;
 
 import java.util.List;
 
 public class FollowUpService {
 
-    private final FollowUpRepository repository;
+    private final FollowUpApiClient followUpApiClient;
     private final AuditService auditService;
+    private final CustomerApiClient customerApiClient;
 
-    private final CustomerService customerService;
-
-    public FollowUpService(FollowUpRepository repository, AuditService auditService, CustomerService customerService) {
-        this.repository = repository;
+    public FollowUpService(FollowUpApiClient followUpApiClient, AuditService auditService, CustomerApiClient customerApiClient) {
+        this.followUpApiClient = followUpApiClient;
+        this.customerApiClient = customerApiClient;
         this.auditService = auditService;
-        this.customerService = customerService;
     }
 
-    public FollowUpCreationResult createFollowUpForCustomer(int customerId){
+    public FollowUpCreationResult createFollowUpForCustomer(long customerId){
 
         CustomerAttentionItem attentionItem= auditService.getAttentionItem(customerId);
 
@@ -45,23 +45,27 @@ public class FollowUpService {
             throw new IllegalArgumentException("Severity is required");
         }
 
-        if (request.recommenedAction() == null){
+        if (request.recommendedAction() == null){
             throw new IllegalArgumentException("Recommended action is required.");
         }
 
-        customerService.getCustomer(request.customerId())
+        customerApiClient.findById(request.customerId())
                         .orElseThrow(()->
                                 new IllegalArgumentException(
                                         "Customer not found: "
                                         + request.customerId()
                                 ));
 
-        FollowUpTask task= repository.create(
-                request.customerId(),
-                request.reason(),
-                request.severity(),
-                request.recommenedAction()
-        );
+        CreateFollowUpRequest apiRequest=
+                new CreateFollowUpRequest(
+                        request.customerId(),
+                        request.reason(),
+                        request.severity().name(),
+                        mapRecommendedAction(
+                                (RecommendedAction) request.recommendedAction())
+                );
+
+        FollowUpTask task= followUpApiClient.createFollowUp(apiRequest);
 
         return new FollowUpCreationResult(
                 true,
@@ -72,32 +76,40 @@ public class FollowUpService {
 
     public FollowUpTask createFollowUp(CustomerAttentionItem attentionItem){
 
-        return repository.create(
-                attentionItem.customer().customerId(),
-                String.join("; ", attentionItem.reasons()),
-                attentionItem.severity(),
-                attentionItem.recommendedAction());
+        CreateFollowUpRequest request=
+                new CreateFollowUpRequest(
+                        attentionItem.customer().customerId(),
+                        String.join(";", attentionItem.reasons()),
+                        attentionItem.severity().name(),
+                        mapRecommendedAction(
+                                attentionItem.recommendedAction()
+                        )
+                );
+
+        return followUpApiClient.createFollowUp(request);
     }
 
     public List<FollowUpTask> getFollowUpTasks(String status){
 
+        List<FollowUpTask> tasks= followUpApiClient.getFollowUpTasks();
+
         if (status == null || status.isBlank()){
-            return repository.findAll();
+            return tasks;
         }
 
-        FollowUpStatus followUpStatus;
+        return tasks.stream()
+                .filter(task ->
+                        status.trim().equalsIgnoreCase(
+                                task.status()))
+                .toList();
+    }
 
-        try {
-            followUpStatus= FollowUpStatus.valueOf(status.trim().toUpperCase());
-        }catch (IllegalArgumentException e){
-            throw new IllegalArgumentException(
-                    "Invalid follow-up status: "
-                    + status
-                    +". Expected OPEN, "
-                    +"IN_PROGRESS, COMPLETED or CANCELLED."
-            );
-        }
+    private String mapRecommendedAction(RecommendedAction recommendedAction) {
 
-        return repository.findByStatus(followUpStatus);
+        return switch (recommendedAction){
+            case MONITOR -> "MONITOR";
+            case FOLLOW_UP -> "CONTACT_CUSTOMER";
+            case MANUAL_REVIEW -> "MANUAL_REVIEW";
+        };
     }
 }

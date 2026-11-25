@@ -1,11 +1,15 @@
 package org.start_up.model;
 
+import java.time.LocalDateTime;
+
 public record FollowUpTask(
-        int taskId,
+        Integer taskId,
         Long customerId,
         String reason,
-        AttentionSeverity severity,
-        RecommenedAction recommenedAction,
-        FollowUpStatus status
+        String severity,
+        String recommendedAction,
+        String status,
+        LocalDateTime createdAt,
+        LocalDateTime updatedAt
 ) {
 }

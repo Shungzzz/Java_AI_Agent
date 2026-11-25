@@ -62,15 +62,15 @@ public class CustomerApiClient {
             );
         }
 
+        if (response.statusCode() == 404){
+            return Optional.empty();
+        }
+
         if (response.statusCode() != 200){
             throw new IllegalStateException(
                     "Customer Service returned HTTP "
                             + response.statusCode()
             );
-        }
-
-        if (response.statusCode() == 404){
-            return Optional.empty();
         }
 
         try {

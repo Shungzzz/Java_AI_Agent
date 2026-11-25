@@ -2,7 +2,7 @@ package org.start_up.approval;
 
 import org.start_up.model.AttentionSeverity;
 import org.start_up.model.ManualFollowUpRequest;
-import org.start_up.model.RecommenedAction;
+import org.start_up.model.RecommendedAction;
 
 import java.util.Optional;
 import java.util.Scanner;
@@ -57,7 +57,7 @@ public class ConsoleManualFollowUpInputProvider implements ManualFollowUpInputPr
         }
 
         //Recommended Action
-        RecommenedAction action= null;
+        RecommendedAction action= null;
 
         while (action == null){
 
@@ -70,7 +70,7 @@ public class ConsoleManualFollowUpInputProvider implements ManualFollowUpInputPr
 
             try{
 
-                action= RecommenedAction.valueOf(input);
+                action= RecommendedAction.valueOf(input);
             }catch (IllegalArgumentException e){
                 System.out.println(
                         "Invalid action. Enter "
@@ -94,7 +94,7 @@ public class ConsoleManualFollowUpInputProvider implements ManualFollowUpInputPr
 
         System.out.println("Customer: " + request.customerId());
         System.out.println("Reason: " + request.reason());
-        System.out.println("Recommended Action: " + request.recommenedAction());
+        System.out.println("Recommended Action: " + request.recommendedAction());
         System.out.println("Create this follow-up? (yes/no): ");
 
         String confirmation= scanner.nextLine().trim();

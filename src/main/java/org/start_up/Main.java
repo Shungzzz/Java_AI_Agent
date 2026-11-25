@@ -1,4 +1,5 @@
 package org.start_up;
+
 import com.openai.client.OpenAIClient;
 import com.openai.client.okhttp.OpenAIOkHttpClient;
 import org.start_up.approval.ApprovalHandler;
@@ -6,8 +7,8 @@ import org.start_up.approval.ConsoleApprovalHandler;
 import org.start_up.approval.ConsoleManualFollowUpInputProvider;
 import org.start_up.approval.ManualFollowUpInputProvider;
 import org.start_up.client.CustomerApiClient;
+import org.start_up.client.FollowUpApiClient;
 import org.start_up.repository.CustomerRepository;
-import org.start_up.repository.FollowUpRepository;
 import org.start_up.services.AuditService;
 import org.start_up.services.CustomerService;
 import org.start_up.services.FollowUpService;
@@ -26,6 +27,12 @@ public class Main {
                         "http://localhost:8081"
                 );
 
+        String followServiceUrl= System.getenv()
+                .getOrDefault(
+                        "FOLLOW_UP_SERVICE_URL",
+                        "http://localhost:8082"
+                );
+
         ToolRegistry registry= new ToolRegistry();
 
         CustomerRepository customerRepository= new CustomerRepository(
@@ -34,17 +41,12 @@ public class Main {
                 System.getenv("DB_PASSWORD")
         );
 
-        FollowUpRepository followUpRepository= new FollowUpRepository(
-                System.getenv("DB_URL").trim(),
-                System.getenv("DB_USER").trim(),
-                System.getenv("DB_PASSWORD")
-        );
-
         CustomerApiClient customerApiClient= new CustomerApiClient(serviceUrl);
+        FollowUpApiClient followUpApiClient= new FollowUpApiClient(followServiceUrl);
 
         CustomerService customerService= new CustomerService(customerRepository);
         AuditService auditService= new AuditService(customerApiClient);
-        FollowUpService followUpService= new FollowUpService(followUpRepository, auditService, customerService);
+        FollowUpService followUpService= new FollowUpService(followUpApiClient, auditService, customerApiClient);
 
         //accepts input from user
         Scanner scanner= new Scanner(System.in);
@@ -80,8 +82,22 @@ public class Main {
                 break;
             }
 
-            String answer= agent.ask(prompt);
-            System.out.println("AI: " + answer);
+            try {
+
+                String answer= agent.ask(prompt);
+                System.out.println("AI: " + answer);
+
+            } catch (Exception e){
+
+                System.err.println("[Agent Error] " + e.getMessage());
+
+                System.out.println(
+                        "AI: I was unable to complete your request. "
+                        + "Please verify that the required "
+                        + "microservices are running."
+                );
+            }
+
         }
 
         scanner.close();
