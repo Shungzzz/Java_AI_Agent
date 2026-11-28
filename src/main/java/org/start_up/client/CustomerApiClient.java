@@ -5,6 +5,7 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import org.start_up.model.Customer;
+import org.start_up.model.CustomerStatusSummary;
 
 import java.io.IOException;
 import java.net.URI;
@@ -98,50 +99,13 @@ public class CustomerApiClient {
                     email.trim(), StandardCharsets.UTF_8));
         }
 
-        String endpoint = baseUrl + "/customers";
+        String endpoint = "/customers";
 
         if (parameters.length() > 0){
             endpoint += "?" + parameters;
         }
 
-        HttpRequest request= HttpRequest.newBuilder()
-                .uri(URI.create(endpoint))
-                .timeout(Duration.ofSeconds(10))
-                .header("Accept", "application/json")
-                .GET().build();
-
-        try {
-            HttpResponse<String> response= httpClient.send(
-                    request,
-                    HttpResponse.BodyHandlers.ofString()
-            );
-
-            if (response.statusCode() != 200){
-                throw new IllegalStateException(
-                        "Customer Service returned HTTP"
-                        + response.statusCode()
-                );
-            }
-
-            return objectMapper.readValue(
-                    response.body(),
-                    new TypeReference<>() {
-                    }
-            );
-        } catch (JsonProcessingException e){
-            throw new IllegalStateException(
-                    "Invalid customer search response", e
-            );
-        } catch (IOException e){
-            throw new IllegalStateException(
-                    "Unable to reach Cusotmer Service", e
-            );
-        } catch (InterruptedException e){
-            Thread.currentThread().interrupt();
-            throw new IllegalStateException(
-                    "Customer search interrupted", e
-            );
-        }
+        return get(endpoint, new TypeReference<>() {});
     }
 
     public List<Customer> getCustomersRequiringAttention(int staleAfterDays) {
@@ -150,47 +114,65 @@ public class CustomerApiClient {
             throw new IllegalArgumentException("staleAfterDays msut be positive");
         }
 
-        String endpoint= baseUrl
-                        + "/customers/attention-candidates"
+        String endpoint= "/customers/attention-candidates"
                         + "?staleAfterDays=" + staleAfterDays;
 
+        return get(endpoint, new TypeReference<>() {});
+    }
+
+    public List<CustomerStatusSummary> getCustomerStatusSummary(){
+
+        return get(
+                "/customers/status-summary",
+                new TypeReference<>() {}
+        );
+    }
+
+    private <T> T get(String endpoint, TypeReference<T> responseType){
+
         HttpRequest request= HttpRequest.newBuilder()
-                .uri(URI.create(endpoint))
+                .uri(URI.create(baseUrl + endpoint))
                 .timeout(Duration.ofSeconds(10))
                 .header("Accept", "application/json")
                 .GET()
                 .build();
 
-        try {
-            HttpResponse<String> response= httpClient.send(
-                    request,
-                    HttpResponse.BodyHandlers.ofString()
-            );
+        try{
+
+            HttpResponse<String> response =
+                    httpClient.send(
+                            request,
+                            HttpResponse.BodyHandlers.ofString()
+                    );
 
             if (response.statusCode() != 200){
+
                 throw new IllegalStateException(
-                        "Customer Service returned HTTP"
+                        "Customer Service returned HTTP "
                         + response.statusCode()
                 );
             }
 
-            return  objectMapper.readValue(
+            return objectMapper.readValue(
                     response.body(),
-                    new TypeReference<>() {
-                    }
+                    responseType
             );
         } catch (JsonProcessingException e){
             throw new IllegalStateException(
-                    "Invalid customer response", e
+                    "Invalid Customer Service response",
+                    e
             );
         } catch (IOException e){
             throw new IllegalStateException(
-                    "Unable to reach Customer Service", e
+                    "Unable to reach Customer Service",
+                    e
             );
         } catch (InterruptedException e){
             Thread.currentThread().interrupt();
+
             throw new IllegalStateException(
-                    "Customer request interrupted", e
+                    "Customer Service request interrupted",
+                    e
             );
         }
     }

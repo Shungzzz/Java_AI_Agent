@@ -8,7 +8,6 @@ import org.start_up.approval.ConsoleManualFollowUpInputProvider;
 import org.start_up.approval.ManualFollowUpInputProvider;
 import org.start_up.client.CustomerApiClient;
 import org.start_up.client.FollowUpApiClient;
-import org.start_up.repository.CustomerRepository;
 import org.start_up.services.AuditService;
 import org.start_up.services.CustomerService;
 import org.start_up.services.FollowUpService;
@@ -35,16 +34,11 @@ public class Main {
 
         ToolRegistry registry= new ToolRegistry();
 
-        CustomerRepository customerRepository= new CustomerRepository(
-                System.getenv("DB_URL").trim(),
-                System.getenv("DB_USER").trim(),
-                System.getenv("DB_PASSWORD")
-        );
-
         CustomerApiClient customerApiClient= new CustomerApiClient(serviceUrl);
         FollowUpApiClient followUpApiClient= new FollowUpApiClient(followServiceUrl);
 
-        CustomerService customerService= new CustomerService(customerRepository);
+        //Services
+        CustomerService customerService= new CustomerService(customerApiClient);
         AuditService auditService= new AuditService(customerApiClient);
         FollowUpService followUpService= new FollowUpService(followUpApiClient, auditService, customerApiClient);
 
