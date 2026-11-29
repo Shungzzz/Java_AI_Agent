@@ -4,7 +4,10 @@ import com.openai.models.ChatModel;
 import com.openai.models.responses.*;
 
 import org.start_up.approval.ApprovalHandler;
+import org.start_up.exception.ToolExceptionHandler;
 import org.start_up.model.ToolApprovalResult;
+import org.start_up.model.ToolErrorCode;
+import org.start_up.model.ToolFailure;
 import org.start_up.tools.ToolRegistry;
 
 import java.util.ArrayList;
@@ -17,6 +20,32 @@ public class Agent {
     private final ToolRegistry toolRegistry;
     private final ApprovalHandler approvalHandler;
     private static final int MAX_AGENT_STEPS= 10;
+
+    private static final String AGENT_INSTRUCTIONS = """
+            You are a business operations AI agent.
+                        
+                    TOOL SELECTION RULES:
+                        
+                    - Use customer_lookup to retrieve a customer by ID.
+                    - Use customer_search to find, filter, or list customers.
+                    - Use audit_customers_by_criteria only when the user
+                      requests an audit or data validation.
+                    - Do not perform an audit when the user only requests
+                      customer information.
+                        
+                    ERROR HANDLING RULES:
+                        
+                    - Never interpret a service failure as an empty result.
+                    - When a tool returns success=false, examine its error code.
+                    - Explain tool failures clearly to the user.
+                    - Never fabricate customer records or follow-up tasks.
+                    - Never claim an unsuccessful operation succeeded.
+                    - Do not automatically retry a failed tool call.
+                    - Do not repeat an action rejected by the user.
+                    - If writeOutcomeUnknown is true, explain that the
+                      operation may have succeeded and must be verified.
+                    - Do not expose internal stack traces to the user.
+            """;
 
     public Agent(OpenAIClient client, ToolRegistry toolRegistry, ApprovalHandler approvalHandler){
         this.client= client;
@@ -39,24 +68,14 @@ public class Agent {
 
         ResponseCreateParams.Builder builder= ResponseCreateParams.builder()
                 .model(ChatModel.GPT_5_2)
-                .instructions("""
-                    You are a business operations AI agent.
-                
-                    TOOL SELECTION RULES:
-                
-                    - Use customer_lookup to retrieve a customer by ID.
-                    - Use customer_search to find, filter, or list customers.
-                    - Use audit_customers_by_criteria only when
-                      the user requests an audit or data validation.
-                    - Do not perform an audit when the user only
-                      requests customer information.
-                    - Never interpret a service failure as an empty result.
-                """);
+                .instructions(AGENT_INSTRUCTIONS);
 
         toolRegistry.addToolsTo(builder);
         builder.input(ResponseCreateParams.Input.ofResponse(inputs));
 
         Response response= client.responses().create(builder.build());
+
+        boolean writesBlocked = false;
 
         /*
         *   AGENT LOOP
@@ -73,34 +92,84 @@ public class Agent {
                     ResponseFunctionToolCall functionCall= item.asFunctionCall();
 
                     System.out.println("[Agent] Calling tool: " + functionCall.name());
+
                     /*
                     * Execute the tool requested by the model
+                    *
+                    * Approval logic for write operations, Result declarations and execution block
+                    *
+                    *  ToolFailure object can be serialized and returned to OpenAI model using
+                    * original function call ID
                     */
+
                     Object result;
 
-                    if (toolRegistry.requiresApproval(functionCall.name())){
+                    boolean writeAttempted = false;
+                    boolean requiresApproval= false;
 
-                        boolean approved= approvalHandler.approve(functionCall);
+                    try {
+                        requiresApproval =
+                                toolRegistry.requiresApproval(functionCall.name());
 
-                        if (approved){
-                            System.out.println("[Agent] Action approved.");
+                        if (requiresApproval){
+                            if (writesBlocked){
 
-                            result= toolRegistry.execute(functionCall);
-                        }else{
+                                result = new ToolFailure(
+                                        false,
+                                        functionCall.name(),
+                                        ToolErrorCode.WRITE_BLOCKED,
+                                        "Further writes are blocked for this request.",
+                                        null,
+                                        false
+                                );
+                            } else {
 
-                            System.out.println("[Agent] Action rejected.");
-                            result= new ToolApprovalResult(
-                                    false,
-                                    functionCall.name(),
-                                    "User rejected the action."
+                                boolean approved=
+                                        approvalHandler.approve(functionCall);
+
+                                if (approved){
+
+                                    System.out.println("[Agent] Action approved.");
+                                    writeAttempted = true;
+                                    result = toolRegistry.execute(functionCall);
+                                } else {
+
+                                    System.out.println("[Agent] Action rejected.");
+                                    writesBlocked = true;
+                                    result= new ToolApprovalResult(
+                                            false,
+                                            functionCall.name(),
+                                            "User rejected the action."
+                                    );
+                                }
+                            }
+                        } else {
+                            result = toolRegistry.execute(functionCall);
+                        }
+
+                        if (result == null){
+                            throw new IllegalStateException(
+                                    "Tool returned a null result."
                             );
                         }
-                    }else{
+                    } catch (RuntimeException e){
 
-                        result= toolRegistry.execute(functionCall);
+                        if (Thread.currentThread().isInterrupted()){
+                            throw e;
+                        }
+                        if (requiresApproval){
+                            writesBlocked = true;
+                        }
+
+                        result = ToolExceptionHandler.handle(
+                                functionCall.name(),
+                                e,
+                                writeAttempted
+                        );
                     }
 
-                    System.out.println("[Agent] Tool Results: " + result);
+                    System.out.println("[Agent] Tool result type: "
+                            + result.getClass().getSimpleName());
 
                     //Send result back to model
                     toolOutputs.add(
@@ -127,24 +196,12 @@ public class Agent {
 
             /*
             * Continue from response that
-            * request the tool
+            * requested the tool
             */
             ResponseCreateParams.Builder nextRequest= ResponseCreateParams.builder()
                     .model(ChatModel.GPT_5_2)
                     .previousResponseId(response.id())
-                    .instructions("""
-                        You are a business operations AI agent.
-                    
-                        TOOL SELECTION RULES:
-                    
-                        - Use customer_lookup to retrieve a customer by ID.
-                        - Use customer_search to find, filter, or list customers.
-                        - Use audit_customers_by_criteria only when
-                          the user requests an audit or data validation.
-                        - Do not perform an audit when the user only
-                          requests customer information.
-                        - Never interpret a service failure as an empty result.
-                    """);
+                    .instructions(AGENT_INSTRUCTIONS);
 
             toolRegistry.addToolsTo(nextRequest);
 

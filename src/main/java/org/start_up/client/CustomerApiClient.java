@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import org.start_up.exception.ApiHttpException;
 import org.start_up.model.Customer;
 import org.start_up.model.CustomerStatusSummary;
 
@@ -34,7 +35,7 @@ public class CustomerApiClient {
 
     public Optional<Customer> findById(long customerId){
 
-        if (customerId <=0){
+        if (customerId <= 0){
             throw new IllegalArgumentException("Customer ID must be positive");
         }
 
@@ -68,9 +69,9 @@ public class CustomerApiClient {
         }
 
         if (response.statusCode() != 200){
-            throw new IllegalStateException(
-                    "Customer Service returned HTTP "
-                            + response.statusCode()
+            throw new ApiHttpException(
+                    "Customer Service",
+                    response.statusCode()
             );
         }
 
@@ -147,9 +148,9 @@ public class CustomerApiClient {
 
             if (response.statusCode() != 200){
 
-                throw new IllegalStateException(
-                        "Customer Service returned HTTP "
-                        + response.statusCode()
+                throw new ApiHttpException(
+                        "Customer Service",
+                        response.statusCode()
                 );
             }
 

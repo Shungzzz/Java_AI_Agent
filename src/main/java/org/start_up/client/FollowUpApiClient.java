@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import org.start_up.exception.ApiHttpException;
 import org.start_up.model.CreateFollowUpRequest;
 import org.start_up.model.FollowUpTask;
 
@@ -100,9 +101,10 @@ public class FollowUpApiClient {
             if (response.statusCode() < 200
                         || response.statusCode() >=300){
 
-                throw new IllegalStateException("" +
-                        "Follow-Up Service returned HTTP"
-                                + response.statusCode());
+                throw new ApiHttpException(
+                        "Follow-Up Service",
+                        response.statusCode()
+                );
             }
 
             return response.body();

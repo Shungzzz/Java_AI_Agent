@@ -83,12 +83,15 @@ public class Main {
 
             } catch (Exception e){
 
-                System.err.println("[Agent Error] " + e.getMessage());
+                System.err.println("[Agent Error] " + e.getClass().getSimpleName());
+
+                if (Thread.currentThread().isInterrupted()){
+                    break;
+                }
 
                 System.out.println(
-                        "AI: I was unable to complete your request. "
-                        + "Please verify that the required "
-                        + "microservices are running."
+                        "AI: An unexpected error prevented me "
+                        + "from completing your request."
                 );
             }
 
