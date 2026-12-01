@@ -5,6 +5,7 @@ import org.start_up.client.FollowUpApiClient;
 import org.start_up.model.*;
 
 import java.util.List;
+import java.util.Locale;
 
 public class FollowUpService {
 
@@ -87,6 +88,43 @@ public class FollowUpService {
                 );
 
         return followUpApiClient.createFollowUp(request);
+    }
+
+    public FollowUpTask updateFollowUpStatus(
+            Integer taskId,
+            String status){
+
+        if (taskId <= 0){
+
+            throw new IllegalArgumentException("Task ID must be positive.");
+        }
+
+        if (status == null || status.isBlank()){
+
+            throw new IllegalArgumentException("Status is required.");
+        }
+
+        FollowUpStatus newStatus = FollowUpStatus.valueOf(
+                status.trim().toUpperCase(Locale.ROOT)
+        );
+
+        UpdateFollowUpStatusRequest request =
+                new UpdateFollowUpStatusRequest(newStatus.name());
+
+        return followUpApiClient.updateFollowUpStatus(
+                taskId,
+                request
+        );
+    }
+
+    public FollowUpTask getFollowUpTask(Integer taskId){
+
+        if (taskId <= 0){
+
+            throw new IllegalArgumentException("Task ID must be positive.");
+        }
+
+        return followUpApiClient.getFollowUpTask(taskId);
     }
 
     public List<FollowUpTask> getFollowUpTasks(String status){

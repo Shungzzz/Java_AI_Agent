@@ -32,6 +32,21 @@ public class Agent {
                       requests an audit or data validation.
                     - Do not perform an audit when the user only requests
                       customer information.
+                    - Use follow_up_lookup to retrieve a follow-up task by task ID.
+                    - Use follow_up_tasks to list or filter follow-up tasks.
+                    - Use update_follow_up_status to start, complete or cancel
+                      an existing follow-up task.
+                    - Never confuse a customer ID with a follow-up task ID.
+                    - Retrieve the task before requesting a status update.
+                    - If the intended follow-up task cannot be identified,
+                      ask the user for clarification.
+                    - Never create a new follow-up task when the user
+                      requests an update to an existing task.
+                    - Do not bypass human approval for status updates.
+                    - If a status update returns HTTP 409, explain that
+                      the requested update conflicts with the current state.
+                    - Never claim a task was updated unless the tool
+                      confirms the update.
                         
                     ERROR HANDLING RULES:
                         

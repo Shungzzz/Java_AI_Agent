@@ -59,6 +59,8 @@ public class Main {
         registry.register(new CreateCustomerFollowUpTool(followUpService));
         registry.register(new CreateManualCustomerFollowUpTool(followUpService, manualFollowUpInputProvider));
         registry.register(new FollowUpTaskTool(followUpService));
+        registry.register(new FollowUpLookupTool(followUpService));
+        registry.register(new UpdateFollowUpStatusTool(followUpService));
 
 
 

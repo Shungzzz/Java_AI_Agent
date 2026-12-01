@@ -1,7 +1,7 @@
 package org.start_up.model;
 
 public enum FollowUpStatus {
-    OPEN,
+    PENDING,
     IN_PROGRESS,
     COMPLETED,
     CANCELLED

@@ -7,6 +7,7 @@ import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import org.start_up.exception.ApiHttpException;
 import org.start_up.model.CreateFollowUpRequest;
 import org.start_up.model.FollowUpTask;
+import org.start_up.model.UpdateFollowUpStatusRequest;
 
 import java.io.IOException;
 import java.net.URI;
@@ -63,6 +64,30 @@ public class FollowUpApiClient {
         }
     }
 
+    public FollowUpTask getFollowUpTask(Integer taskId){
+
+        HttpRequest request = HttpRequest.newBuilder()
+                .uri(URI.create(baseUrl + "/follow-ups/" + taskId))
+                .timeout(Duration.ofSeconds(10))
+                .header("Accept", "application/json")
+                .GET()
+                .build();
+
+        try {
+
+            return objectMapper.readValue(
+                    sendRequest(request),
+                    FollowUpTask.class
+            );
+        } catch (JsonProcessingException e){
+
+            throw new IllegalStateException(
+                    "Invalid follow-up response",
+                    e
+            );
+        }
+    }
+
     public List<FollowUpTask> getFollowUpTasks(){
 
         HttpRequest request= HttpRequest.newBuilder()
@@ -74,7 +99,7 @@ public class FollowUpApiClient {
 
         try {
 
-            String responseBody= sendRequest(request);
+            String responseBody = sendRequest(request);
 
             return objectMapper.readValue(
                     responseBody,
@@ -84,6 +109,46 @@ public class FollowUpApiClient {
 
             throw new IllegalStateException(
                     "Invalid follow-up service response",
+                    e
+            );
+        }
+    }
+
+    public FollowUpTask updateFollowUpStatus(
+            Integer taskId,
+            UpdateFollowUpStatusRequest statusRequest){
+
+        try {
+
+            String requestBody = objectMapper.writeValueAsString(statusRequest);
+
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create(
+                            baseUrl
+                            + "/follow-ups/"
+                            + taskId
+                            + "/status"
+                    ))
+                    .timeout(Duration.ofSeconds(10))
+                    .header("Content-Type", "application/json")
+                    .header("Accept", "application/json")
+                    .method(
+                            "PATCH",
+                            HttpRequest.BodyPublishers.ofString(requestBody)
+                    )
+                    .build();
+
+            String responseBody = sendRequest(request);
+
+            return objectMapper.readValue(
+                    responseBody,
+                    FollowUpTask.class
+            );
+
+        } catch (JsonProcessingException e){
+
+            throw new IllegalStateException(
+                    "Unable to process follow-up status data.",
                     e
             );
         }
@@ -108,6 +173,7 @@ public class FollowUpApiClient {
             }
 
             return response.body();
+
         } catch (IOException e){
 
             throw new IllegalStateException(

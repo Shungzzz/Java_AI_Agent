@@ -7,7 +7,7 @@ import org.start_up.model.ToolFailure;
 import java.io.IOException;
 import java.net.ConnectException;
 import java.net.UnknownHostException;
-import java.net.http.HttpConnectTimeoutException;
+import java.net.http.HttpTimeoutException;
 
 public class ToolExceptionHandler {
 
@@ -29,7 +29,7 @@ public class ToolExceptionHandler {
             httpStatus = httpException.getStatusCode();
             message =httpException.getMessage();
         } else if (findCause(
-                exception, HttpConnectTimeoutException.class) != null) {
+                exception, HttpTimeoutException.class) != null) {
                 errorCode = ToolErrorCode.REQUEST_TIMEOUT;
                 message = "The microservice request timed out.";
         } else if (findCause(
