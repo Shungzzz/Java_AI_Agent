@@ -70,7 +70,7 @@ public class ToolExceptionHandler {
                 message = "An earlier follow-up creation is still unresolved.";
             }
 
-            message += "Idempotency-Key: " + pending.getIdempotencyKey();
+            message += " Idempotency-Key: " + pending.getIdempotencyKey();
 
             message += ". Ask the user to explicitly approve retrying the original operation.";
         }

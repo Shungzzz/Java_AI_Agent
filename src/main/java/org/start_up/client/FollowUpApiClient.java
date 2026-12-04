@@ -62,7 +62,7 @@ public class FollowUpApiClient {
 
         if (pendingCreation == null){
 
-            throw new IllegalStateException("No pending follow-up creation exists.");
+            throw new IllegalArgumentException("No pending follow-up creation exists.");
         }
 
         if (!pendingCreation.idempotencyKey()
