@@ -59,6 +59,22 @@ public class ToolExceptionHandler {
                         + "Verify the existing data before retrying.";
         }
 
+        PendingFollowUpException pending= findCause(exception, PendingFollowUpException.class);
+
+        if (pending != null){
+
+            if (pending.getCause() == null){
+
+                errorCode= ToolErrorCode.WRITE_BLOCKED;
+
+                message = "An earlier follow-up creation is still unresolved.";
+            }
+
+            message += "Idempotency-Key: " + pending.getIdempotencyKey();
+
+            message += ". Ask the user to explicitly approve retrying the original operation.";
+        }
+
         System.err.println(
                 "[Tool Error] "
                 + toolName

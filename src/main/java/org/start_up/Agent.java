@@ -60,6 +60,20 @@ public class Agent {
                     - If writeOutcomeUnknown is true, explain that the
                       operation may have succeeded and must be verified.
                     - Do not expose internal stack traces to the user.
+                    - Never generate or invent an idempotency key.
+                    - When a follow-up creation fails with an unresolved
+                      idempotency key, explain the failure to the user
+                      and provide the key.
+                    - Use retry_follow_up_creation only when the user
+                      explicitly requests retrying the original operation.
+                    - Never use a new creation tool to retry an
+                      unresolved follow-up creation.
+                    - A retry must reuse the original idempotency key
+                      and original request payload.
+                    - Human approval is required before retrying.
+                    - A successful retry confirms the task exists.
+                      Do not claim that a new task was necessarily created.
+                    - Never automatically retry an HTTP 409 conflict.
             """;
 
     public Agent(OpenAIClient client, ToolRegistry toolRegistry, ApprovalHandler approvalHandler){

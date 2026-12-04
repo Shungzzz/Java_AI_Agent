@@ -90,6 +90,16 @@ public class FollowUpService {
         return followUpApiClient.createFollowUp(request);
     }
 
+    public FollowUpTask retryFollowUpCreation(String idempotencyKey){
+
+        if (idempotencyKey ==null || idempotencyKey.isBlank()){
+
+            throw new IllegalArgumentException("Idempotency key is required.");
+        }
+
+        return followUpApiClient.retryFollowUpCreation(idempotencyKey.trim());
+    }
+
     public FollowUpTask updateFollowUpStatus(
             Integer taskId,
             String status){
