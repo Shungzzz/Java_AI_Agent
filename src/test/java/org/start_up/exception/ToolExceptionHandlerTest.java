@@ -1,6 +1,8 @@
 package org.start_up.exception;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.start_up.model.ToolErrorCode;
 import org.start_up.model.ToolFailure;
 
@@ -14,6 +16,38 @@ public class ToolExceptionHandlerTest {
     private static final String TOOL = "follow_up_tasks";
 
     private static final String KEY = "550e8400-e29b-41d4-a716-446655440000";
+
+   @ParameterizedTest
+   @ValueSource(ints = {400, 409})
+   void shouldRequireReconciliationAfterRetryRejection(int httpStatus){
+
+       PendingFollowUpException exception =
+               new PendingFollowUpException(
+                       KEY,
+                       new ApiHttpException(
+                               "Follow-Up Service",
+                               httpStatus
+                       )
+               );
+
+       ToolFailure result =
+               ToolExceptionHandler.handle(
+                       "retry_follow_up_creation",
+                       exception,
+                       true
+               );
+
+       assertFalse(result.success());
+       assertEquals(ToolErrorCode.HTTP_ERROR, result.errorCode());
+       assertEquals(httpStatus, result.httpStatus());
+       assertTrue(result.message().contains(
+               "Reconcile the original operation"
+       ));
+       assertFalse(result.message().contains(
+               "explicitly approve retrying"
+       ));
+
+   }
 
     @Test
     void shouldClassifyConnectionFailure(){

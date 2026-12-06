@@ -82,7 +82,6 @@ public class ToolExceptionHandler {
                 message += ". Ask the user to explicitly approve retrying the original operation.";
             }
 
-            message += ". Ask the user to explicitly approve retrying the original operation.";
         }
 
         System.err.println(
