@@ -54,7 +54,7 @@ public class FollowUpApiClient {
 
         System.out.println("[FollowUpApiClient] Idempotency-Key: " + idempotencyKey);
 
-        return sendPendingCreation();
+        return sendPendingCreation(false);
 
     }
 
@@ -71,7 +71,7 @@ public class FollowUpApiClient {
             throw new IllegalArgumentException("The idempotency key does not match the pending operation.");
         }
 
-        return sendPendingCreation();
+        return sendPendingCreation(true);
     }
 
     public FollowUpTask getFollowUpTask(Integer taskId){
@@ -241,7 +241,7 @@ public class FollowUpApiClient {
         }
     }
 
-    private FollowUpTask sendPendingCreation(){
+    private FollowUpTask sendPendingCreation(boolean recoveryAttempt){
 
         PendingFollowUpCreation operation = pendingCreation;
 
@@ -257,7 +257,11 @@ public class FollowUpApiClient {
             return task;
         } catch (ApiHttpException e){
 
-            if (e.getStatusCode() == 400 || e.getStatusCode() ==409){
+            boolean rejected =
+                    e.getStatusCode() == 400
+                    || e.getStatusCode() == 409;
+
+            if (!recoveryAttempt && rejected){
 
                 pendingCreation = null;
 

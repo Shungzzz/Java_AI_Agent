@@ -72,6 +72,16 @@ public class ToolExceptionHandler {
 
             message += " Idempotency-Key: " + pending.getIdempotencyKey();
 
+            if (httpStatus != null
+                && (httpStatus == 400 || httpStatus == 409)){
+
+                message += ". Reconcile the original operation before attempting another write.";
+
+            } else {
+
+                message += ". Ask the user to explicitly approve retrying the original operation.";
+            }
+
             message += ". Ask the user to explicitly approve retrying the original operation.";
         }
 
