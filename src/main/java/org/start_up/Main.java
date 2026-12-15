@@ -8,10 +8,8 @@ import org.start_up.approval.ConsoleManualFollowUpInputProvider;
 import org.start_up.approval.ManualFollowUpInputProvider;
 import org.start_up.client.CustomerApiClient;
 import org.start_up.client.FollowUpApiClient;
-import org.start_up.services.AuditService;
-import org.start_up.services.CustomerService;
-import org.start_up.services.FollowUpService;
-import org.start_up.tools.*;
+import org.start_up.tools.ToolRegistry;
+import org.start_up.tools.ToolRegistryFactory;
 
 import java.util.Scanner;
 

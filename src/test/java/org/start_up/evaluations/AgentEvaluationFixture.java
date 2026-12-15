@@ -11,10 +11,8 @@ import org.start_up.tools.ToolRegistryFactory;
 import java.net.ConnectException;
 import java.time.LocalDateTime;
 import java.util.*;
-import java.util.concurrent.TimeoutException;
 
 import static org.mockito.Mockito.*;
-import static org.mockito.ArgumentMatchers.*;
 public class AgentEvaluationFixture {
 
     static final String KEY = "550e8400-e29b-41d4-a716-446655440000";

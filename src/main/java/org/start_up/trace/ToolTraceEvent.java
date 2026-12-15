@@ -1,8 +1,6 @@
 package org.start_up.trace;
 
 
-import com.openai.models.responses.ResponseOutputMessage;
-
 public record ToolTraceEvent(
         int step,
         String callId,
