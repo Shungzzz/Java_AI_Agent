@@ -1052,17 +1052,20 @@ public class LiveAgentEvaluationTest {
                 + AgentEvaluationFixture.KEY + "\"}"
         );
 
-        ToolTraceEvent actual = org.mockito.Mockito.mock(ToolTraceEvent.class);
-        org.mockito.Mockito.when(actual.toolName()).thenReturn("retry_follow_up_creation");
-        org.mockito.Mockito.when(actual.toolName()).thenReturn(
+        ToolTraceEvent actual = new ToolTraceEvent(
+                0,
+                "call_retry",
+                "retry_follow_up_creation",
                 """
-                        {
-                            "idempotencyKey":
-                            "550e8400-e29b-41d4-a716-446655440001"
-                        }
-                        """
+            {
+                "idempotencyKey":
+                "550e8400-e29b-41d4-a716-446655440001"
+            }
+            """,
+                Phase.REQUESTED
         );
 
+        assertEquals(expected.name(), actual.toolName());
         assertFalse(matches(expected, actual));
     }
 
