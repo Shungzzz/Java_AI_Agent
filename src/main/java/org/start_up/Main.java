@@ -32,38 +32,15 @@ public class Main {
                         "http://localhost:8082"
                 );
 
-        ToolRegistry registry= new ToolRegistry();
-
         CustomerApiClient customerApiClient= new CustomerApiClient(serviceUrl);
         FollowUpApiClient followUpApiClient= new FollowUpApiClient(followServiceUrl);
-
-        //Services
-        CustomerService customerService= new CustomerService(customerApiClient);
-        AuditService auditService= new AuditService(customerApiClient);
-        FollowUpService followUpService= new FollowUpService(followUpApiClient, auditService, customerApiClient);
 
         //accepts input from user
         Scanner scanner= new Scanner(System.in);
         ApprovalHandler approvalHandler= new ConsoleApprovalHandler(scanner);
         ManualFollowUpInputProvider manualFollowUpInputProvider= new ConsoleManualFollowUpInputProvider(scanner);
 
-        registry.register(new CalculatorTool());
-        registry.register(new CurrentDateTool());
-        registry.register(new CustomerLookupTool(customerApiClient));
-        registry.register(new CustomerAuditTool(auditService));
-        registry.register(new CustomerSearchTool(customerApiClient));
-        registry.register(new CustomerBatchAuditTool(auditService));
-        registry.register(new AuditCustomersByCriterionTool(auditService));
-        registry.register(new CustomerStatusSummaryTool(customerService));
-        registry.register(new CustomersRequiringAttentionTool(auditService));
-        registry.register(new CreateCustomerFollowUpTool(followUpService));
-        registry.register(new CreateManualCustomerFollowUpTool(followUpService, manualFollowUpInputProvider));
-        registry.register(new FollowUpTaskTool(followUpService));
-        registry.register(new FollowUpLookupTool(followUpService));
-        registry.register(new UpdateFollowUpStatusTool(followUpService));
-        registry.register(new RetryFollowUpCreationTool(followUpService));
-
-
+        ToolRegistry registry= ToolRegistryFactory.create(customerApiClient, followUpApiClient, manualFollowUpInputProvider);
 
         Agent agent= new Agent(client,registry,approvalHandler);
 

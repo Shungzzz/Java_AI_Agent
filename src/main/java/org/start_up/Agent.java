@@ -9,9 +9,13 @@ import org.start_up.model.ToolApprovalResult;
 import org.start_up.model.ToolErrorCode;
 import org.start_up.model.ToolFailure;
 import org.start_up.tools.ToolRegistry;
+import org.start_up.trace.ToolTraceEvent;
+import org.start_up.trace.ToolTraceEvent.Phase;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
+import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
 public class Agent {
@@ -20,6 +24,8 @@ public class Agent {
     private final ToolRegistry toolRegistry;
     private final ApprovalHandler approvalHandler;
     private static final int MAX_AGENT_STEPS= 10;
+
+    private final Consumer<ToolTraceEvent> traceListener;
 
     private static final String AGENT_INSTRUCTIONS = """
             You are a business operations AI agent.
@@ -47,6 +53,46 @@ public class Agent {
                       the requested update conflicts with the current state.
                     - Never claim a task was updated unless the tool
                       confirms the update.
+                    - Never interpret a service failure as an empty result.
+                      
+                    HUMAN APPROVAL RULES:
+                    
+                    - Human approval is managed exclusively by the application's
+                      approval handler.
+                    - When the user explicitly requests an operation that requires
+                      approval, call the appropriate tool with the required arguments.
+                    - Do not ask for approval in your conversational response before
+                      calling an approval-protected tool.
+                    - Calling an approval-protected tool does not grant authorization.
+                    - The application will obtain approval before executing the tool.
+                    - If the application rejects the action, respect that decision.
+                      Do not retry or bypass the rejected action.
+                    
+                    FOLLOW-UP STATUS RULES:
+                    
+                    - Retrieve the follow-up task before requesting a
+                      status transition.
+                    - Starting a task means changing its status
+                      to IN_PROGRESS.
+                    - Completing a task means changing its status
+                      to COMPLETED.
+                    - Cancelling a task means changing its status
+                      to CANCELLED.
+                    - Use update_follow_up_status to request a valid
+                      status transition.
+                    - Do not report a successful status change until
+                      the tool confirms success.
+                              
+                    FOLLOW-UP RECOVERY RULES:
+                    
+                    - When the user explicitly requests retrying an unresolved
+                      follow-up creation and provides an idempotency key, use
+                      retry_follow_up_creation.
+                    - Always preserve the original idempotency key.
+                    - Never substitute a new follow-up creation request for a retry.
+                    - Report the task returned by the recovery tool.
+                    - Do not claim that a new task was created when an existing
+                      task was recovered.
                         
                     ERROR HANDLING RULES:
                         
@@ -77,9 +123,44 @@ public class Agent {
             """;
 
     public Agent(OpenAIClient client, ToolRegistry toolRegistry, ApprovalHandler approvalHandler){
+
+        this(
+                client,
+                toolRegistry,
+                approvalHandler,
+                event -> {}
+        );
+    }
+
+    public Agent(
+            OpenAIClient client,
+            ToolRegistry toolRegistry,
+            ApprovalHandler approvalHandler,
+            Consumer<ToolTraceEvent> traceListener
+    ) {
+
         this.client= client;
         this.toolRegistry = toolRegistry;
         this.approvalHandler = approvalHandler;
+        this.traceListener = Objects.requireNonNull(traceListener);
+
+    }
+
+    private void trace(
+            int step,
+            ResponseFunctionToolCall functionToolCall,
+            Phase phase
+    ){
+
+        traceListener.accept(
+                new ToolTraceEvent(
+                        step,
+                        functionToolCall.callId(),
+                        functionToolCall.name(),
+                        functionToolCall.arguments(),
+                        phase
+                )
+        );
     }
 
     public String ask(String prompt){
@@ -119,6 +200,7 @@ public class Agent {
                 if (item.isFunctionCall()){
                     toolCalled= true;
                     ResponseFunctionToolCall functionCall= item.asFunctionCall();
+                    trace(step, functionCall, Phase.REQUESTED);
 
                     System.out.println("[Agent] Calling tool: " + functionCall.name());
 
@@ -143,6 +225,8 @@ public class Agent {
                         if (requiresApproval){
                             if (writesBlocked){
 
+                                trace(step, functionCall, Phase.BLOCKED);
+
                                 result = new ToolFailure(
                                         false,
                                         functionCall.name(),
@@ -158,11 +242,15 @@ public class Agent {
 
                                 if (approved){
 
+                                    trace(step, functionCall, Phase.APPROVED);
                                     System.out.println("[Agent] Action approved.");
                                     writeAttempted = true;
+                                    trace(step, functionCall, Phase.EXECUTION_STARTED);
                                     result = toolRegistry.execute(functionCall);
+
                                 } else {
 
+                                    trace(step, functionCall, Phase.REJECTED);
                                     System.out.println("[Agent] Action rejected.");
                                     writesBlocked = true;
                                     result= new ToolApprovalResult(
@@ -173,6 +261,7 @@ public class Agent {
                                 }
                             }
                         } else {
+                            trace(step, functionCall, Phase.EXECUTION_STARTED);
                             result = toolRegistry.execute(functionCall);
                         }
 
