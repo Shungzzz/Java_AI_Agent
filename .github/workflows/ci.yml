@@ -1,0 +1,60 @@
+name: Java Agent CI
+
+on:
+  pull_request:
+    branches: [master]
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  agent-build-evaluations:
+    name: agent-build-evaluations
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      # The other methods in LiveAgentEvaluationTest are deterministic.
+      RUN_LIVE_EVALS: 'false'
+    steps:
+      - name: Check out the revision under test
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Set up Java 21
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: pom.xml
+
+      - name: Build and run offline agent evaluations and unit tests
+        run: mvn --batch-mode --no-transfer-progress -DfailIfNoTests=true clean verify
+
+      - name: Check test discovery and publish the summary
+        if: ${{ !cancelled() }}
+        run: >-
+          python3 .github/ci/verify_reports.py target/surefire-reports
+          FollowUpApiClientTest ToolExceptionHandlerTest
+          FollowUpServiceTest ToolApprovalTest
+          AgentApprovalGateTest LiveAgentEvaluationTest
+          --expected-skip LiveAgentEvaluationTest.evaluateActualAgentDecision
+
+      - name: Save reports even after test failures
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: agent-build-evaluations-reports-${{ github.run_id }}-${{ github.run_attempt }}
+          retention-days: 14
+          if-no-files-found: warn
+          path: |
+            target/surefire-reports/TEST-*.xml
+            target/surefire-reports/*.txt
