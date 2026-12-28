@@ -198,9 +198,9 @@ public class AuditService {
 
         }
 
-        RecommenedAction recommenedAction= recommendedActionFor(severity);
+        RecommendedAction recommendedAction = recommendedActionFor(severity);
 
-        return new CustomerAttentionItem(customer, severity, recommenedAction, reasons);
+        return new CustomerAttentionItem(customer, severity, recommendedAction, reasons);
     }
 
     private AttentionSeverity maxSeverity(AttentionSeverity current, AttentionSeverity candidate) {
@@ -240,12 +240,12 @@ public class AuditService {
         return new CustomersRequiringAttentionResults(attentionItems.size(), attentionItems);
     }
 
-    private RecommenedAction recommendedActionFor(AttentionSeverity severity){
+    private RecommendedAction recommendedActionFor(AttentionSeverity severity){
 
         return switch (severity){
-            case HIGH -> RecommenedAction.MANUAL_REVIEW;
-            case MEDIUM -> RecommenedAction.FOLLOW_UP;
-            case LOW -> RecommenedAction.MONITOR;
+            case HIGH -> RecommendedAction.MANUAL_REVIEW;
+            case MEDIUM -> RecommendedAction.FOLLOW_UP;
+            case LOW -> RecommendedAction.MONITOR;
         };
     }
 }

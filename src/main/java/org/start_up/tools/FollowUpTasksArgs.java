@@ -9,8 +9,9 @@ import com.fasterxml.jackson.annotation.JsonTypeName;
 public class FollowUpTasksArgs {
 
     @JsonPropertyDescription(
-            "Optional task status such as OPEN, IN_PROGRESS, COMPLETED, "
-                    +"or CANCELLED. Leave blank to return all tasks."
+            "Optional task status such as PENDING, "
+                    + "IN_PROGRESS, COMPLETED or CANCELLED. "
+                    + "Leave blank to return all retrieved tasks."
     )
     public String status;
 }

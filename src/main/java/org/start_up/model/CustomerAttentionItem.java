@@ -5,7 +5,7 @@ import java.util.List;
 public record CustomerAttentionItem(
         Customer customer,
         AttentionSeverity severity,
-        RecommenedAction recommendedAction,
+        RecommendedAction recommendedAction,
         List<String> reasons
 ) {
 }

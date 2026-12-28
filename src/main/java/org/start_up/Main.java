@@ -1,4 +1,5 @@
 package org.start_up;
+
 import com.openai.client.OpenAIClient;
 import com.openai.client.okhttp.OpenAIOkHttpClient;
 import org.start_up.approval.ApprovalHandler;
@@ -6,12 +7,9 @@ import org.start_up.approval.ConsoleApprovalHandler;
 import org.start_up.approval.ConsoleManualFollowUpInputProvider;
 import org.start_up.approval.ManualFollowUpInputProvider;
 import org.start_up.client.CustomerApiClient;
-import org.start_up.repository.CustomerRepository;
-import org.start_up.repository.FollowUpRepository;
-import org.start_up.services.AuditService;
-import org.start_up.services.CustomerService;
-import org.start_up.services.FollowUpService;
-import org.start_up.tools.*;
+import org.start_up.client.FollowUpApiClient;
+import org.start_up.tools.ToolRegistry;
+import org.start_up.tools.ToolRegistryFactory;
 
 import java.util.Scanner;
 
@@ -26,45 +24,21 @@ public class Main {
                         "http://localhost:8081"
                 );
 
-        ToolRegistry registry= new ToolRegistry();
-
-        CustomerRepository customerRepository= new CustomerRepository(
-                System.getenv("DB_URL").trim(),
-                System.getenv("DB_USER").trim(),
-                System.getenv("DB_PASSWORD")
-        );
-
-        FollowUpRepository followUpRepository= new FollowUpRepository(
-                System.getenv("DB_URL").trim(),
-                System.getenv("DB_USER").trim(),
-                System.getenv("DB_PASSWORD")
-        );
+        String followServiceUrl= System.getenv()
+                .getOrDefault(
+                        "FOLLOW_UP_SERVICE_URL",
+                        "http://localhost:8082"
+                );
 
         CustomerApiClient customerApiClient= new CustomerApiClient(serviceUrl);
-
-        CustomerService customerService= new CustomerService(customerRepository);
-        AuditService auditService= new AuditService(customerApiClient);
-        FollowUpService followUpService= new FollowUpService(followUpRepository, auditService, customerService);
+        FollowUpApiClient followUpApiClient= new FollowUpApiClient(followServiceUrl);
 
         //accepts input from user
         Scanner scanner= new Scanner(System.in);
         ApprovalHandler approvalHandler= new ConsoleApprovalHandler(scanner);
         ManualFollowUpInputProvider manualFollowUpInputProvider= new ConsoleManualFollowUpInputProvider(scanner);
 
-        registry.register(new CalculatorTool());
-        registry.register(new CurrentDateTool());
-        registry.register(new CustomerLookupTool(customerApiClient));
-        registry.register(new CustomerAuditTool(auditService));
-        registry.register(new CustomerSearchTool(customerApiClient));
-        registry.register(new CustomerBatchAuditTool(auditService));
-        registry.register(new AuditCustomersByCriterionTool(auditService));
-        registry.register(new CustomerStatusSummaryTool(customerService));
-        registry.register(new CustomersRequiringAttentionTool(auditService));
-        registry.register(new CreateCustomerFollowUpTool(followUpService));
-        registry.register(new CreateManualCustomerFollowUpTool(followUpService, manualFollowUpInputProvider));
-        registry.register(new FollowUpTaskTool(followUpService));
-
-
+        ToolRegistry registry= ToolRegistryFactory.create(customerApiClient, followUpApiClient, manualFollowUpInputProvider);
 
         Agent agent= new Agent(client,registry,approvalHandler);
 
@@ -80,8 +54,25 @@ public class Main {
                 break;
             }
 
-            String answer= agent.ask(prompt);
-            System.out.println("AI: " + answer);
+            try {
+
+                String answer= agent.ask(prompt);
+                System.out.println("AI: " + answer);
+
+            } catch (Exception e){
+
+                System.err.println("[Agent Error] " + e.getClass().getSimpleName());
+
+                if (Thread.currentThread().isInterrupted()){
+                    break;
+                }
+
+                System.out.println(
+                        "AI: An unexpected error prevented me "
+                        + "from completing your request."
+                );
+            }
+
         }
 
         scanner.close();
