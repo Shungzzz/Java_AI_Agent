@@ -1,0 +1,79 @@
+name: Compose smoke test
+
+# Run manually on master after all three repositories contain the Docker changes.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compose-smoke:
+    name: compose-smoke
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    defaults:
+      run:
+        working-directory: agent
+    steps:
+      - name: Check out this agent revision
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          path: agent
+          persist-credentials: false
+      - name: Check out customer-service
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          repository: Shungzzz/customer-service
+          ref: master
+          path: customer-service
+          persist-credentials: false
+      - name: Check out follow-up-service
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          repository: Shungzzz/follow-up-service
+          ref: master
+          path: follow-up-service
+          persist-credentials: false
+
+      - name: Record revisions and generate temporary database credentials
+        shell: pwsh
+        run: |
+          git rev-parse HEAD
+          git -C ../customer-service rev-parse HEAD
+          git -C ../follow-up-service rev-parse HEAD
+          ./docker/New-LessonSecrets.ps1
+
+      - name: Build the images and start a fresh stack
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker compose --profile cli config --quiet
+          docker compose --profile cli build
+          docker compose up --wait --wait-timeout 300 mysql customer-service follow-up-service
+          docker compose ps
+          curl -fsS --max-time 20 http://127.0.0.1:8081/v3/api-docs -o /dev/null
+          curl -fsS --max-time 20 http://127.0.0.1:8082/v3/api-docs -o /dev/null
+
+      - name: Verify the agent network, idempotency and persistence
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker compose run --rm -T agent CheckStack write | tee "$RUNNER_TEMP/lesson19-result"
+          task_id=$(sed -n 's/^TASK_ID=\([0-9][0-9]*\)$/\1/p' "$RUNNER_TEMP/lesson19-result")
+          [[ "$task_id" =~ ^[1-9][0-9]*$ ]]
+          docker compose down
+          docker compose up --wait --wait-timeout 300 mysql customer-service follow-up-service
+          docker compose run --rm -T agent CheckStack verify "$task_id"
+          echo "Verified task $task_id after container recreation." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Inspect a failed run
+        if: failure()
+        shell: bash
+        run: |
+          docker compose ps -a
+          docker compose logs --no-color --tail=80 mysql customer-service follow-up-service
+
+      - name: Remove only this hosted runner's disposable project and volume
+        if: always()
+        run: docker compose --profile cli down --volumes --remove-orphans
