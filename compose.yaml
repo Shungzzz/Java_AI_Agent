@@ -31,17 +31,23 @@ services:
       # TCP excludes the temporary socket-only server used during initialization.
       # Require a real login, customer 3 and the migrated unique index.
       test:
-        - CMD-SHELL
-        - >-
-          MYSQL_PWD="$$(cat /run/secrets/app_password)"
-          mysql --protocol=TCP --host=127.0.0.1 --user=lesson_app
-          --database=lesson19 --batch --skip-column-names
-          --execute="SELECT COUNT(*) FROM customers WHERE customer_id = 3
-          AND EXISTS (SELECT 1 FROM information_schema.statistics
-          WHERE table_schema = DATABASE() AND table_name = 'follow_up_tasks'
-          AND index_name = 'uk_follow_up_idempotency'
-          AND column_name = 'idempotency_key' AND non_unique = 0)"
-          | grep -qx 1
+        - CMD
+        - bash
+        - -ec
+        - |-
+          set -o pipefail
+          # Pass the generated hex password via a pipe, outside argv and the environment.
+          pw=$$(< /run/secrets/app_password)
+          [[ "$$pw" =~ ^[[:xdigit:]]{64}$$ ]]
+          mysql --defaults-extra-file=<(printf '[client]\npassword="%s"\n' "$$pw") \
+            --protocol=TCP --host=127.0.0.1 --user=lesson_app \
+            --database=lesson19 --batch --skip-column-names \
+            --execute="SELECT COUNT(*) FROM customers WHERE customer_id = 3
+              AND EXISTS (SELECT 1 FROM information_schema.statistics
+              WHERE table_schema = DATABASE() AND table_name = 'follow_up_tasks'
+              AND index_name = 'uk_follow_up_idempotency'
+              AND column_name = 'idempotency_key' AND non_unique = 0)" \
+            | grep -qx 1
       start_period: 45s
       interval: 5s
       timeout: 5s
