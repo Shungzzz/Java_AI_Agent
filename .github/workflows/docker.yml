@@ -1,0 +1,38 @@
+name: Docker image
+
+on:
+  pull_request:
+    branches: [master]
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  agent-docker:
+    name: agent-docker
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Check out this revision
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Build the Java 21 image locally
+        run: docker build --pull --tag agent-docker:ci .
+
+      - name: Start the CLI and exit without a network or real credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          printf 'exit\n' | docker run --rm -i --network none \
+            -e OPENAI_API_KEY=offline-placeholder agent-docker:ci | tee /tmp/agent-start.log
+          grep -Fq 'AI Agent Started.' /tmp/agent-start.log
+          grep -Fq 'Goodbye.' /tmp/agent-start.log

@@ -1,0 +1,117 @@
+name: lesson19
+
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: lesson19
+      MYSQL_USER: lesson_app
+      MYSQL_ROOT_HOST: localhost
+      MYSQL_ROOT_PASSWORD_FILE: /run/secrets/root_password
+      MYSQL_PASSWORD_FILE: /run/secrets/app_password
+    secrets:
+      - root_password
+      - app_password
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - type: bind
+        source: ../follow-up-service/database/docker/001-schema.sql
+        target: /docker-entrypoint-initdb.d/001-schema.sql
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ../follow-up-service/database/migrations/V002__add_idempotency_key.sql
+        target: /docker-entrypoint-initdb.d/002-idempotency.sql
+        read_only: true
+        bind:
+          create_host_path: false
+    networks: [data]
+    healthcheck:
+      # TCP excludes the temporary socket-only server used during initialization.
+      # Require a real login, customer 3 and the migrated unique index.
+      test:
+        - CMD
+        - bash
+        - -ec
+        - |-
+          set -o pipefail
+          # Pass the generated hex password via a pipe, outside argv and the environment.
+          pw=$$(< /run/secrets/app_password)
+          [[ "$$pw" =~ ^[[:xdigit:]]{64}$$ ]]
+          mysql --defaults-extra-file=<(printf '[client]\npassword="%s"\n' "$$pw") \
+            --protocol=TCP --host=127.0.0.1 --user=lesson_app \
+            --database=lesson19 --batch --skip-column-names \
+            --execute="SELECT COUNT(*) FROM customers WHERE customer_id = 3
+              AND EXISTS (SELECT 1 FROM information_schema.statistics
+              WHERE table_schema = DATABASE() AND table_name = 'follow_up_tasks'
+              AND index_name = 'uk_follow_up_idempotency'
+              AND column_name = 'idempotency_key' AND non_unique = 0)" \
+            | grep -qx 1
+      start_period: 45s
+      interval: 5s
+      timeout: 5s
+      retries: 24
+
+  customer-service:
+    build: ../customer-service
+    environment:
+      SERVER_ADDRESS: "0.0.0.0"
+      DB_URL: "jdbc:mysql://mysql:3306/lesson19?sslMode=REQUIRED&connectionTimeZone=UTC"
+      DB_USERNAME: lesson_app
+      SPRING_CONFIG_IMPORT: "configtree:/run/secrets/"
+    secrets:
+      - source: app_password
+        target: DB_PASSWORD
+    ports:
+      - "127.0.0.1:${CUSTOMER_HOST_PORT:-8081}:8081"
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks: [api, data]
+
+  follow-up-service:
+    build: ../follow-up-service
+    environment:
+      SERVER_ADDRESS: "0.0.0.0"
+      FOLLOWUP_DB_URL: "jdbc:mysql://mysql:3306/lesson19?sslMode=REQUIRED&connectionTimeZone=UTC"
+      FOLLOWUP_DB_USERNAME: lesson_app
+      SPRING_CONFIG_IMPORT: "configtree:/run/secrets/"
+    secrets:
+      - source: app_password
+        target: FOLLOWUP_DB_PASSWORD
+    ports:
+      - "127.0.0.1:${FOLLOWUP_HOST_PORT:-8082}:8082"
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks: [api, data]
+
+  agent:
+    build: .
+    profiles: [cli]
+    stdin_open: true
+    tty: true
+    environment:
+      CUSTOMER_SERVICE_URL: http://customer-service:8081
+      FOLLOW_UP_SERVICE_URL: http://follow-up-service:8082
+    depends_on:
+      customer-service:
+        condition: service_healthy
+      follow-up-service:
+        condition: service_healthy
+    networks: [api]
+
+networks:
+  api: {}
+  data:
+    internal: true
+
+volumes:
+  mysql_data: {}
+
+secrets:
+  root_password:
+    file: ./.secrets/root_password
+  app_password:
+    file: ./.secrets/app_password

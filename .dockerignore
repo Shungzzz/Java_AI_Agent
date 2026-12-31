@@ -1,0 +1,12 @@
+# Ignore Compose files, credentials, build output, VCS and local configuration.
+**
+!pom.xml
+!docker/
+!docker/CheckStack.java
+!src/
+!src/main/
+!src/main/**
+**/.env*
+**/*.pem
+**/*.key
+**/.secrets/
